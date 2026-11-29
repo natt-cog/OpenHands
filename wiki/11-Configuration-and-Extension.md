@@ -17,3 +17,27 @@ Configuration is split into application defaults, per-component settings, entry-
 | Web composition and implementation classes | [ServerConfig](../openhands/server/config/server_config.py) |
 
 See [Extension Points](11.1-Extension-Points.md) and [Deployment and Operations](11.2-Deployment-and-Operations.md).
+
+## Resolution lifecycle
+
+```mermaid
+flowchart LR
+    D["Pydantic defaults"] --> T["TOML groups"]
+    T --> E["Environment overrides"]
+    E --> F["Finalize and register"]
+    F --> A["Mode-specific args or session settings"]
+    A --> C["Factories construct components"]
+```
+
+[load_from_toml](../openhands/core/config/utils.py) handles grouped settings; `load_from_env` walks supported fields and applies the entry's typed environment values. `finalize_config` resolves workspace/mount compatibility, prepares the cache directory and can initialize signing material. `setup_config_from_args` then applies CLI/direct-run options on the path that invokes it. Server composition is separately selected by `OPENHANDS_CONFIG_CLS`; per-user Web settings do not rewrite the static TOML template.
+
+| Key | Schema default | Effect |
+| --- | --- | --- |
+| `core.runtime` | `docker` | Runtime implementation selection. |
+| `core.cache_dir` | `/tmp/cache` | Application cache path prepared during finalization. |
+| `agent.classpath` | Unset | Custom agent class path for registration. |
+| `llm.api_key` | Unset | Provider authentication input; configuration templates should not contain live values. |
+
+Check schema defaults rather than treating commented example values as active values. Invalid typed configuration and import failures can occur before the first task; an overridden LLM model may also fail only when called. For extensions, keep configuration at the owning layer and prefer named groups or interface substitutions to unrelated global flags.
+
+- [Logging and Telemetry](11.3-Logging-and-Telemetry.md)
